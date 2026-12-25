@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Tomato Live — Order Dispatch & Live Tracking</title>
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+      crossorigin="anonymous"
+    />
+    <link rel="stylesheet" href="/app/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true">🍅</span>
+        <div>
+          <h1>Tomato Live</h1>
+          <p class="subtitle">Order Dispatch &amp; Live Tracking Control Room</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span id="health-badge" class="status-pill pill-neutral" role="status" aria-live="polite">
+          Checking API…
+        </span>
+        <a class="btn btn-ghost" href="/docs" target="_blank" rel="noopener">API Docs</a>
+        <a class="btn btn-ghost" href="/health" target="_blank" rel="noopener">Health JSON</a>
+        <button id="theme-toggle" class="btn btn-ghost" type="button" aria-label="Toggle color theme">
+          Theme
+        </button>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- KPI Metrics Strip -->
+      <section class="metrics-grid" aria-label="Live system metrics">
+        <div class="metric-card">
+          <span class="metric-label">Order Status</span>
+          <strong id="metric-status" class="metric-value">No order</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Live ETA</span>
+          <strong id="metric-eta" class="metric-value">—</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Online Riders</span>
+          <strong id="metric-riders" class="metric-value">0</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Dispatch Queue</span>
+          <strong id="metric-queue" class="metric-value">0 queued</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">SSE Stream</span>
+          <strong id="metric-sse" class="metric-value">Disconnected</strong>
+        </div>
+      </section>
+
+      <!-- Workflow Controls -->
+      <section class="card">
+        <div class="card-header">
+          <h2>1. End-to-End Live Flow</h2>
+          <span id="active-order-id" class="mono muted">No active order</span>
+        </div>
+
+        <div class="control-row">
+          <button id="btn-seed" class="btn btn-primary" type="button">
+            Seed Demo Actors (6 Riders)
+          </button>
+          <button id="btn-place-order" class="btn btn-secondary" type="button" disabled>
+            Place Order (₹500)
+          </button>
+          <button id="btn-replay-order" class="btn btn-ghost" type="button" disabled>
+            Replay Same Idempotency-Key
+          </button>
+        </div>
+
+        <div class="webhook-bar">
+          <label for="webhook-secret" class="field-label">Webhook Secret (HMAC-SHA256)</label>
+          <input
+            id="webhook-secret"
+            class="text-input mono"
+            type="password"
+            placeholder="Enter webhook secret (e.g. whsec_aiopen_r2_test)"
+            autocomplete="off"
+          />
+          <button id="btn-pay-valid" class="btn btn-success" type="button" disabled>
+            Send Signed Payment
+          </button>
+          <button id="btn-pay-forged" class="btn btn-danger-outline" type="button" disabled>
+            Test Forged Webhook (401)
+          </button>
+        </div>
+
+        <!-- State Machine Stepper -->
+        <div class="stepper" role="list" aria-label="Order lifecycle stages">
+          <div class="step" data-stage="PLACED" role="listitem">PLACED</div>
+          <div class="step" data-stage="ACCEPTED" role="listitem">ACCEPTED</div>
+          <div class="step" data-stage="READY" role="listitem">READY</div>
+          <div class="step" data-stage="PICKED_UP" role="listitem">PICKED_UP</div>
+          <div class="step" data-stage="DELIVERED" role="listitem">DELIVERED</div>
+        </div>
+
+        <div class="control-row">
+          <button id="btn-mark-ready" class="btn btn-primary" type="button" disabled>
+            Mark READY (Triggers Dispatch)
+          </button>
+          <button id="btn-mark-picked" class="btn btn-secondary" type="button" disabled>
+            Mark PICKED_UP
+          </button>
+          <button id="btn-mark-delivered" class="btn btn-success" type="button" disabled>
+            Mark DELIVERED
+          </button>
+          <button id="btn-mark-illegal" class="btn btn-danger-outline" type="button" disabled>
+            Test Illegal Transition (409)
+          </button>
+          <button id="btn-cancel-order" class="btn btn-ghost" type="button" disabled>
+            Cancel Order
+          </button>
+        </div>
+
+        <div id="action-banner" class="banner" role="status" aria-live="polite">
+          Click <strong>Seed Demo Actors</strong> to start a live walkthrough against this backend.
+        </div>
+      </section>
+
+      <!-- Main Split: Map + Dispatch -->
+      <div class="main-grid">
+        <!-- Live Tracking Map -->
+        <section class="card map-card">
+          <div class="card-header">
+            <h2>2. Live Tracking Map &amp; SSE</h2>
+            <div class="inline-controls">
+              <button id="btn-sim-move" class="btn btn-secondary btn-sm" type="button" disabled>
+                Simulate Rider Movement
+              </button>
+            </div>
+          </div>
+          <div id="map" class="map-container" aria-label="Live delivery map"></div>
+          <div class="map-legend">
+            <span><span class="dot dot-rest" aria-hidden="true"></span> Restaurant</span>
+            <span><span class="dot dot-drop" aria-hidden="true"></span> Customer Dropoff</span>
+            <span><span class="dot dot-rider" aria-hidden="true"></span> Online Rider</span>
+            <span><span class="dot dot-assigned" aria-hidden="true"></span> Assigned Rider</span>
+          </div>
+        </section>
+
+        <!-- Dispatch & Parallel Race -->
+        <section class="card">
+          <div class="card-header">
+            <h2>3. Dispatch &amp; Concurrency Safety</h2>
+            <span id="dispatch-badge" class="status-pill pill-neutral">NONE</span>
+          </div>
+
+          <div class="race-box">
+            <div class="race-header">
+              <span>Zero Double-Assignment Proof</span>
+              <button id="btn-race-test" class="btn btn-primary btn-sm" type="button" disabled>
+                Run 5× Parallel Accept Race
+              </button>
+            </div>
+            <div id="race-result" class="race-result muted">
+              Wait for a pending rider offer, then fire 5 simultaneous accepts.
+            </div>
+          </div>
+
+          <h3>Active Offers</h3>
+          <div id="offers-list" class="list-box">
+            <p class="muted">No active offers yet. Mark an order READY to trigger async dispatch.</p>
+          </div>
+
+          <h3>Fleet Riders (<span id="fleet-count">0</span>)</h3>
+          <div id="riders-list" class="list-box riders-scroll">
+            <p class="muted">No riders seeded yet.</p>
+          </div>
+        </section>
+      </div>
+
+      <!-- Bottom Split: Grounded AI Support + Live Event Log -->
+      <div class="main-grid">
+        <section class="card">
+          <div class="card-header">
+            <h2>4. Grounded AI Support</h2>
+            <span id="delay-badge" class="status-pill pill-neutral">Waiting</span>
+          </div>
+
+          <div class="chip-row">
+            <button class="chip" type="button" data-q="Where is my order?">Where is my order?</button>
+            <button class="chip" type="button" data-q="Why is it late?">Why is it late?</button>
+            <button class="chip" type="button" data-q="What is the exact status and ETA?">Status &amp; ETA</button>
+          </div>
+
+          <form id="support-form" class="support-form">
+            <label for="support-question" class="sr-only">Ask AI support about your order</label>
+            <input
+              id="support-question"
+              class="text-input"
+              type="text"
+              placeholder="Ask about your active order…"
+              value="Where is my order and why is it late?"
+            />
+            <button id="btn-ask-ai" class="btn btn-primary" type="submit" disabled>Ask</button>
+          </form>
+
+          <div id="support-output" class="support-output muted">
+            Answers are strictly grounded in live tool calls against PostgreSQL and the spatial location store.
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h2>5. Real-Time SSE &amp; API Log</h2>
+            <button id="btn-clear-log" class="btn btn-ghost btn-sm" type="button">Clear</button>
+          </div>
+          <div id="event-log" class="event-log" aria-live="off">
+            <div class="log-entry muted">Events will appear here as you run the flow.</div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+      crossorigin="anonymous"
+    ></script>
+    <script src="/app/app.js"></script>
+  </body>
+</html>

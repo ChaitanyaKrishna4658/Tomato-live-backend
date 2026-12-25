@@ -18,6 +18,7 @@ RUN npm ci --omit=dev
 
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/generated ./generated
+COPY public ./public
 COPY prisma ./prisma
 COPY prisma.config.ts ./
 
