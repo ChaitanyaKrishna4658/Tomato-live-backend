@@ -2,6 +2,15 @@
 
 Backend service for real-time food delivery dispatch, high-frequency rider GPS ingestion, live SSE tracking with dynamic ETA, signed idempotent payment webhooks, and grounded AI support.
 
+## Live Deployment
+
+- **API Base URL:** https://tomato-live-backend-production-1282d3ea.up.railway.app
+- **Interactive Mission Control Dashboard:** https://tomato-live-backend-production-1282d3ea.up.railway.app/app
+- **OpenAPI / Swagger Docs:** https://tomato-live-backend-production-1282d3ea.up.railway.app/docs
+- **Health Check:** https://tomato-live-backend-production-1282d3ea.up.railway.app/health
+
+> The React + Vite + Tailwind CSS v4 + Leaflet + Recharts frontend lives in [`frontend/`](./frontend) and is built into the production image served at `/app`.
+
 ## Architecture
 
 ```
