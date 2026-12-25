@@ -185,6 +185,10 @@ export default function App() {
 
           if (payload.eta_seconds !== undefined) pushEta(payload.eta_seconds);
 
+          if (evName === "dispatch" && payload.dispatch_status === "OFFERED") {
+            void pollOffers(orderId);
+          }
+
           if (evName === "location" && payload.rider_id) {
             setRiders((prev) =>
               prev.map((r) =>
@@ -199,10 +203,11 @@ export default function App() {
     [apiBase, closeSse, pushEta, pushLog]
   );
 
-  const pollOffers = useCallback(async () => {
+  const pollOffers = useCallback(async (overrideOrderId?: string) => {
     const currOrder = orderRef.current;
+    const targetOrderId = overrideOrderId ?? (currOrder?.status === "READY" && !currOrder.rider_id ? currOrder.id : null);
     const currRiders = ridersRef.current;
-    if (!currOrder || currOrder.status !== "READY" || currOrder.rider_id) {
+    if (!targetOrderId) {
       setOffers([]);
       return;
     }
@@ -217,7 +222,7 @@ export default function App() {
         );
         if (!res.ok || !Array.isArray(res.data?.offers)) return;
         for (const o of res.data.offers) {
-          if (o.order_id === currOrder.id) {
+          if (o.order_id === targetOrderId) {
             found.push({ ...o, rider });
           }
         }
@@ -226,10 +231,10 @@ export default function App() {
     setOffers(found);
   }, [apiBase]);
 
-  const startOfferPoll = useCallback(() => {
+  const startOfferPoll = useCallback((orderId?: string) => {
     stopOfferPoll();
-    void pollOffers();
-    offerTimerRef.current = window.setInterval(() => void pollOffers(), 1400);
+    void pollOffers(orderId);
+    offerTimerRef.current = window.setInterval(() => void pollOffers(orderId), 750);
   }, [pollOffers, stopOfferPoll]);
 
   const handleSeed = async () => {
@@ -419,7 +424,7 @@ export default function App() {
 
     if (target === "READY") {
       setBanner({ text: "Order READY — async dispatch worker queued! Waiting for offer…", kind: "ok" });
-      startOfferPoll();
+      startOfferPoll(res.data.id);
     } else if (target === "PICKED_UP") {
       setBanner({ text: "Order PICKED_UP! Watch the rider head toward the customer dropoff.", kind: "ok" });
     } else if (target === "DELIVERED" || target === "CANCELLED") {

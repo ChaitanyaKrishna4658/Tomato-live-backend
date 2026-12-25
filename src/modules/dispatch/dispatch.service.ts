@@ -29,10 +29,13 @@ let reapingOffers = false;
  * - Offers expire after 30s; timeout reaper marks EXPIRED and re-enqueues next-nearest rider.
  */
 export async function processDispatchJob(job: DispatchJob): Promise<void> {
+  // Fetch order, restaurant, and previous offers in a single DB round-trip
+  const now = new Date();
   const order = await prisma.order.findUnique({
     where: { id: job.orderId },
     include: {
       restaurant: { select: { id: true, name: true, lat: true, lng: true } },
+      offers: { select: { riderId: true, status: true, expiresAt: true } },
     },
   });
 
@@ -43,22 +46,13 @@ export async function processDispatchJob(job: DispatchJob): Promise<void> {
   }
 
   // If there is already an active unexpired PENDING offer for this order, do not duplicate
-  const now = new Date();
-  const activeOffer = await prisma.dispatchOffer.findFirst({
-    where: {
-      orderId: order.id,
-      status: "PENDING",
-      expiresAt: { gt: now },
-    },
-  });
-  if (activeOffer) return;
+  const hasActiveOffer = order.offers.some(
+    (o) => o.status === "PENDING" && o.expiresAt.getTime() > now.getTime()
+  );
+  if (hasActiveOffer) return;
 
   // Exclude riders who already received an offer for this order in the current cycle
-  const previousOffers = await prisma.dispatchOffer.findMany({
-    where: { orderId: order.id },
-    select: { riderId: true, status: true },
-  });
-  const excludedRiderIds = new Set(previousOffers.map((o) => o.riderId));
+  const excludedRiderIds = new Set(order.offers.map((o) => o.riderId));
 
   // Determine surge-aware search radius
   const surge = await computeSurgeSnapshot();
