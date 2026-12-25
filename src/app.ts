@@ -75,6 +75,17 @@ export function createApp() {
     },
   });
 
+  // Root welcome / service discovery endpoint
+  app.get("/", (_req, res) => {
+    res.json({
+      service: "tomato-live",
+      status: "ok",
+      docs: "/docs",
+      openapi: "/openapi.json",
+      health: "/health",
+    });
+  });
+
   // Health check
   app.get("/health", async (_req, res) => {
     try {
