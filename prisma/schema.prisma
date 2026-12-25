@@ -1,0 +1,202 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  CUSTOMER
+  RESTAURANT
+  RIDER
+  ADMIN
+}
+
+enum OrderStatus {
+  PLACED
+  ACCEPTED
+  READY
+  PICKED_UP
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+enum DispatchStatus {
+  NONE
+  SEARCHING
+  OFFERED
+  ASSIGNED
+  FAILED
+}
+
+enum OfferStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  CANCELLED
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  name         String
+  passwordHash String   @map("password_hash")
+  role         Role
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  restaurant Restaurant?
+  rider      Rider?
+  orders     Order[]     @relation("CustomerOrders")
+
+  @@map("users")
+}
+
+model Restaurant {
+  id        String   @id @default(uuid())
+  userId    String?  @unique @map("user_id")
+  name      String
+  address   String   @default("")
+  lat       Float
+  lng       Float
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+  orders Order[]
+
+  @@index([lat, lng])
+  @@map("restaurants")
+}
+
+model Rider {
+  id               String    @id @default(uuid())
+  userId           String?   @unique @map("user_id")
+  name             String
+  capacity         Int       @default(2)
+  activeOrderCount Int       @default(0) @map("active_order_count")
+  isOnline         Boolean   @default(true) @map("is_online")
+  lastLat          Float?    @map("last_lat")
+  lastLng          Float?    @map("last_lng")
+  heading          Float?
+  speedMps         Float?    @map("speed_mps")
+  lastPingAt       DateTime? @map("last_ping_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  user   User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  orders Order[]         @relation("RiderOrders")
+  offers DispatchOffer[]
+
+  @@index([isOnline, activeOrderCount])
+  @@map("riders")
+}
+
+model Order {
+  id                   String         @id @default(uuid())
+  customerId           String         @map("customer_id")
+  restaurantId         String         @map("restaurant_id")
+  riderId              String?        @map("rider_id")
+  idempotencyKey       String         @unique @map("idempotency_key")
+  status               OrderStatus    @default(PLACED)
+  paymentStatus        PaymentStatus  @default(PENDING) @map("payment_status")
+  dispatchStatus       DispatchStatus @default(NONE) @map("dispatch_status")
+  subtotal             Float
+  surgeMultiplier      Float          @default(1.0) @map("surge_multiplier")
+  total                Float
+  items                Json           @default("[]")
+  deliveryLat          Float          @map("delivery_lat")
+  deliveryLng          Float          @map("delivery_lng")
+  deliveryAddress      String?        @map("delivery_address")
+  batchGroupId         String?        @map("batch_group_id")
+  delayReason          String?        @map("delay_reason")
+  cancelReason         String?        @map("cancel_reason")
+  estimatedPrepMinutes Int            @default(15) @map("estimated_prep_minutes")
+  etaSeconds           Int?           @map("eta_seconds")
+  dispatchAttempts     Int            @default(0) @map("dispatch_attempts")
+  acceptedAt           DateTime?      @map("accepted_at")
+  readyAt              DateTime?      @map("ready_at")
+  assignedAt           DateTime?      @map("assigned_at")
+  pickedUpAt           DateTime?      @map("picked_up_at")
+  deliveredAt          DateTime?      @map("delivered_at")
+  cancelledAt          DateTime?      @map("cancelled_at")
+  createdAt            DateTime       @default(now()) @map("created_at")
+  updatedAt            DateTime       @updatedAt @map("updated_at")
+
+  customer      User            @relation("CustomerOrders", fields: [customerId], references: [id])
+  restaurant    Restaurant      @relation(fields: [restaurantId], references: [id])
+  rider         Rider?          @relation("RiderOrders", fields: [riderId], references: [id])
+  events        OrderEvent[]
+  offers        DispatchOffer[]
+  paymentEvents PaymentEvent[]
+
+  @@index([status, dispatchStatus])
+  @@index([customerId, createdAt])
+  @@index([restaurantId, createdAt])
+  @@index([riderId, status])
+  @@map("orders")
+}
+
+model OrderEvent {
+  id         String   @id @default(uuid())
+  orderId    String   @map("order_id")
+  eventType  String   @map("event_type")
+  fromStatus String?  @map("from_status")
+  toStatus   String?  @map("to_status")
+  actorId    String?  @map("actor_id")
+  actorRole  String?  @map("actor_role")
+  message    String?
+  metadata   Json?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+  @@map("order_events")
+}
+
+model DispatchOffer {
+  id           String      @id @default(uuid())
+  orderId      String      @map("order_id")
+  riderId      String      @map("rider_id")
+  status       OfferStatus @default(PENDING)
+  distanceKm   Float       @map("distance_km")
+  isBatchOffer Boolean     @default(false) @map("is_batch_offer")
+  batchGroupId String?     @map("batch_group_id")
+  offeredAt    DateTime    @default(now()) @map("offered_at")
+  expiresAt    DateTime    @map("expires_at")
+  respondedAt  DateTime?   @map("responded_at")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  rider Rider @relation(fields: [riderId], references: [id], onDelete: Cascade)
+
+  @@index([riderId, status, expiresAt])
+  @@index([orderId, status])
+  @@index([status, expiresAt])
+  @@map("dispatch_offers")
+}
+
+model PaymentEvent {
+  id          String   @id @default(uuid())
+  eventId     String   @unique @map("event_id")
+  orderId     String   @map("order_id")
+  eventType   String   @map("event_type")
+  amount      Float
+  signature   String
+  rawPayload  Json     @map("raw_payload")
+  processedAt DateTime @default(now()) @map("processed_at")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@map("payment_events")
+}
