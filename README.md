@@ -125,3 +125,7 @@ npm run simulate
 | `DISPATCH_OFFER_TTL_SECONDS` | `30` | Rider offer acceptance window |
 | `RIDER_OFFLINE_AFTER_SECONDS` | `60` | Silence cutoff before offline |
 | `GEMINI_API_KEY` / `OPENAI_API_KEY` | optional | Optional LLM phrasing for AI support (falls back to grounded tool-calling engine) |
+
+
+## profile
+Name: G V Chaitanya Krishna
