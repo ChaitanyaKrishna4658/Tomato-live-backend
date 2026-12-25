@@ -1,0 +1,131 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+:root {
+  color-scheme: dark light;
+  --accent: #ef4444;
+  --bg-page: light-dark(#f4f5f8, #090b10);
+  --bg-card: light-dark(#ffffff, #11151d);
+  --bg-elevated: light-dark(#f0f2f7, #181d28);
+  --border-subtle: light-dark(#e2e6ef, #232a3a);
+  --text-primary: light-dark(#0f172a, #f1f5f9);
+  --text-muted: light-dark(#475569, #94a3b8);
+  scrollbar-color: var(--text-muted) var(--bg-elevated);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  margin: 0;
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  accent-color: var(--accent);
+}
+
+.mission-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+}
+
+.mission-inset {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+}
+
+.text-muted {
+  color: var(--text-muted);
+}
+
+/* Subtle radar pulse ring on restaurant marker */
+@keyframes radar-pulse {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+
+.radar-pin {
+  position: relative;
+  width: 18px;
+  height: 18px;
+}
+
+.radar-pin-core {
+  position: absolute;
+  inset: 2px;
+  border-radius: 9999px;
+  background: #ef4444;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.75);
+}
+
+.radar-pin-ring {
+  position: absolute;
+  inset: -4px;
+  border-radius: 9999px;
+  border: 2px solid #ef4444;
+  animation: radar-pulse 2s ease-out infinite;
+}
+
+.rider-dot-marker {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+.leaflet-container {
+  background: #0d111a;
+  font-family: inherit;
+}
+
+@keyframes lane-fill {
+  from {
+    width: 0%;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+.race-bar-anim {
+  animation: lane-fill 0.35s ease-out forwards;
+}
+
+@media (forced-colors: active) {
+  .mission-card,
+  .mission-inset {
+    border: 1px solid CanvasText;
+  }
+}
+
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--text-muted);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--bg-elevated);
+  }
+}
