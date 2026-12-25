@@ -50,7 +50,13 @@ export function LiveMap({
       attribution: "&copy; OpenStreetMap contributors",
     }).addTo(map);
 
+    const raf = requestAnimationFrame(() => map.invalidateSize());
+    const ro = new ResizeObserver(() => map.invalidateSize());
+    ro.observe(containerRef.current);
+
     return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
       map.remove();
       mapRef.current = null;
       restMarkerRef.current = null;
