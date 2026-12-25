@@ -96,11 +96,7 @@ body,
   font-family: inherit;
 }
 
-/* Crisp dark-mode map tiles from free keyless OpenStreetMap */
-.map-dark .leaflet-tile-pane {
-  filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(92%) saturate(75%);
-}
-
+/* Clean Esri native dark basemap tiles — no CSS inversion needed */
 .map-dark .leaflet-control-zoom a {
   background-color: #181d28 !important;
   color: #f1f5f9 !important;

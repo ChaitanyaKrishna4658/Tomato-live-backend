@@ -15,8 +15,13 @@ interface LiveMapProps {
   onToggleSimulate: () => void;
 }
 
-// Free, zero-API-key OpenStreetMap tiles (dark mode styled cleanly via CSS filter)
-const OSM_TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+// Free, zero-API-key Esri basemap tiles (no referrer blocking on deployed apps)
+const DARK_BASE =
+  "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}";
+const DARK_LABELS =
+  "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}";
+const LIGHT_BASE =
+  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}";
 
 export function LiveMap({
   center,
@@ -31,6 +36,7 @@ export function LiveMap({
 }: LiveMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const tileGroupRef = useRef<L.LayerGroup | null>(null);
   const restMarkerRef = useRef<L.Marker | null>(null);
   const dropMarkerRef = useRef<L.CircleMarker | null>(null);
   const routeLineRef = useRef<L.Polyline | null>(null);
@@ -44,11 +50,7 @@ export function LiveMap({
       14
     );
     mapRef.current = map;
-
-    L.tileLayer(OSM_TILE_URL, {
-      maxZoom: 19,
-      attribution: "&copy; OpenStreetMap contributors",
-    }).addTo(map);
+    tileGroupRef.current = L.layerGroup().addTo(map);
 
     const raf = requestAnimationFrame(() => map.invalidateSize());
     const ro = new ResizeObserver(() => map.invalidateSize());
@@ -59,6 +61,7 @@ export function LiveMap({
       ro.disconnect();
       map.remove();
       mapRef.current = null;
+      tileGroupRef.current = null;
       restMarkerRef.current = null;
       dropMarkerRef.current = null;
       routeLineRef.current = null;
@@ -66,6 +69,29 @@ export function LiveMap({
       riderMarkersRef.current.clear();
     };
   }, [center.lat, center.lng]);
+
+  // Load native Esri dark or light tiles dynamically
+  useEffect(() => {
+    const group = tileGroupRef.current;
+    if (!group) return;
+    group.clearLayers();
+
+    if (isDark) {
+      L.tileLayer(DARK_BASE, {
+        maxZoom: 16,
+        attribution: "Tiles &copy; Esri",
+      }).addTo(group);
+      L.tileLayer(DARK_LABELS, {
+        maxZoom: 16,
+        opacity: 0.9,
+      }).addTo(group);
+    } else {
+      L.tileLayer(LIGHT_BASE, {
+        maxZoom: 19,
+        attribution: "Tiles &copy; Esri",
+      }).addTo(group);
+    }
+  }, [isDark]);
 
   // Sync markers, route polyline, and live GPS breadcrumb trail
   useEffect(() => {
@@ -232,7 +258,7 @@ export function LiveMap({
           </span>
         </div>
         <span className="font-mono text-[10px]">
-          {trail.length > 0 ? `${trail.length} GPS pts` : "OpenStreetMap · Keyless"}
+          {trail.length > 0 ? `${trail.length} GPS pts` : "Esri Basemap · Keyless"}
         </span>
       </div>
     </div>
