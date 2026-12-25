@@ -127,5 +127,5 @@ npm run simulate
 | `GEMINI_API_KEY` / `OPENAI_API_KEY` | optional | Optional LLM phrasing for AI support (falls back to grounded tool-calling engine) |
 
 
-## profile
+## Author
 Name: G V Chaitanya Krishna
