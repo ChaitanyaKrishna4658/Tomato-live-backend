@@ -1,0 +1,7 @@
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "deploy": {
+    "preDeployCommand": ["npm run db:push && npm run db:constraints"],
+    "healthcheckPath": "/health"
+  }
+}
