@@ -605,7 +605,7 @@ export default function App() {
   const currentStageIdx = order ? STAGES.indexOf(order.status) : -1;
 
   return (
-    <div className="min-h-screen pb-10">
+    <div className="min-h-screen pb-10 hero-glow">
       {/* Sticky Command Header */}
       <header className="sticky top-0 z-[1000] backdrop-blur-md border-b border-[var(--border-subtle)] bg-[var(--bg-card)]/90">
         <div className="max-w-[1400px] mx-auto px-4 md:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
@@ -722,23 +722,43 @@ export default function App() {
           </div>
         </section>
 
-        {/* Control Deck */}
-        <section className="mission-card p-5 flex flex-col gap-4">
+        {/* Compact Sticky-Style Action Pipeline Bar */}
+        <section className="mission-card p-4 flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-red-500" aria-hidden="true" />
-              <h2 className="text-sm font-bold tracking-tight">Interactive Dispatch Control Deck</h2>
+              <h2 className="text-sm font-bold tracking-tight">Live Demo Pipeline</h2>
+              <span className="text-[11px] font-mono text-muted">
+                {order ? `· ${order.id.slice(0, 8)}…` : "· Click step 1 to start"}
+              </span>
             </div>
-            <span className="text-xs font-mono text-muted">
-              {order ? `Order: ${order.id}` : "Ready to start"}
-            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {STAGES.map((stage, i) => {
+                const done = currentStageIdx > i;
+                const current = currentStageIdx === i;
+                return (
+                  <span
+                    key={stage}
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wide border transition ${
+                      done
+                        ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/40"
+                        : current
+                          ? "bg-red-500/15 text-red-400 border-red-500/60"
+                          : "mission-inset text-muted"
+                    }`}
+                  >
+                    {done ? `✓ ${stage}` : stage}
+                  </span>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => void handleSeed()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-red-600 text-white hover:bg-red-500 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-600 text-white hover:bg-red-500 transition cursor-pointer shadow-sm shadow-red-600/25"
             >
               <Play className="w-3.5 h-3.5" aria-hidden="true" />
               1. Seed 8 Riders
@@ -747,37 +767,37 @@ export default function App() {
               type="button"
               disabled={!restaurants.length || !customers.length}
               onClick={() => void handlePlaceOrder(false)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold mission-inset hover:border-red-500/60 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold mission-inset hover:border-red-500/60 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <PackageCheck className="w-3.5 h-3.5" aria-hidden="true" />
-              2. Place Order (₹500)
+              2. Place Order
             </button>
             <button
               type="button"
               disabled={!lastIdemKey}
               onClick={() => void handlePlaceOrder(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold mission-inset hover:border-emerald-500/60 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold mission-inset hover:border-emerald-500/60 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <CopyCheck className="w-3.5 h-3.5 text-emerald-500" aria-hidden="true" />
-              Replay Idempotency-Key
+              Replay Key
             </button>
-          </div>
 
-          {/* HMAC Webhook Bar */}
-          <div className="mission-inset p-3 flex flex-wrap items-center gap-2">
-            <KeyRound className="w-4 h-4 text-amber-500 shrink-0" aria-hidden="true" />
-            <label htmlFor="mc-secret" className="text-xs font-semibold text-muted">
-              Webhook Secret:
-            </label>
-            <input
-              id="mc-secret"
-              type="password"
-              value={webhookSecret}
-              onChange={(e) => setWebhookSecret(e.target.value)}
-              placeholder="Paste whsec_aiopen_r2_test"
-              autoComplete="off"
-              className="flex-1 min-w-[200px] px-2.5 py-1.5 rounded-lg text-xs font-mono bg-[var(--bg-card)] border border-[var(--border-subtle)]"
-            />
+            <div className="flex items-center gap-1.5 mission-inset px-2 py-1 rounded-lg">
+              <KeyRound className="w-3.5 h-3.5 text-amber-500 shrink-0" aria-hidden="true" />
+              <label htmlFor="mc-secret" className="sr-only">
+                Webhook Secret
+              </label>
+              <input
+                id="mc-secret"
+                type="password"
+                value={webhookSecret}
+                onChange={(e) => setWebhookSecret(e.target.value)}
+                placeholder="whsec_aiopen_r2_test"
+                autoComplete="off"
+                className="w-40 bg-transparent text-xs font-mono focus:outline-none"
+              />
+            </div>
+
             <button
               type="button"
               disabled={order?.status !== "PLACED"}
@@ -785,81 +805,55 @@ export default function App() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-500 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-              3. Send Signed Payment
+              3. Pay
             </button>
             <button
               type="button"
               disabled={order?.status !== "PLACED"}
               onClick={() => void handleWebhook(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-red-500/60 text-red-500 hover:bg-red-500/10 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-red-500/50 text-red-500 hover:bg-red-500/10 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
-              Test Forged (401)
+              Forged (401)
             </button>
-          </div>
-
-          {/* Animated Lifecycle Stepper */}
-          <div className="grid grid-cols-5 gap-2" role="list" aria-label="Order state machine">
-            {STAGES.map((stage, i) => {
-              const done = currentStageIdx > i;
-              const current = currentStageIdx === i;
-              return (
-                <div
-                  key={stage}
-                  role="listitem"
-                  className={`py-2 px-2 rounded-lg text-center text-[11px] font-bold tracking-wide border transition ${
-                    done
-                      ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/40"
-                      : current
-                        ? "bg-red-500/15 text-red-400 border-red-500/60 shadow-sm shadow-red-500/20"
-                        : "mission-inset text-muted"
-                  }`}
-                >
-                  {done ? `✓ ${stage}` : stage}
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               disabled={order?.status !== "ACCEPTED"}
               onClick={() => void handleTransition("READY", "restaurant")}
-              className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-red-600 text-white hover:bg-red-500 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-600 text-white hover:bg-red-500 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              4. Mark READY (Enqueue Dispatch)
+              4. READY
             </button>
             <button
               type="button"
               disabled={!(order?.status === "READY" && order?.rider_id)}
               onClick={() => void handleTransition("PICKED_UP", "rider")}
-              className="px-3.5 py-2 rounded-lg text-xs font-semibold mission-inset hover:border-blue-500/60 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold mission-inset hover:border-blue-500/60 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              5. Mark PICKED_UP
+              5. PICKED_UP
             </button>
             <button
               type="button"
               disabled={order?.status !== "PICKED_UP"}
               onClick={() => void handleTransition("DELIVERED", "rider")}
-              className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-500 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-500 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              6. Mark DELIVERED
+              6. DELIVERED
             </button>
             <button
               type="button"
               disabled={!order}
               onClick={() => void handleTransition("DELIVERED", "restaurant")}
-              className="px-3 py-2 rounded-lg text-xs font-semibold border border-red-500/50 text-red-500 hover:bg-red-500/10 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-red-500/50 text-red-500 hover:bg-red-500/10 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              Test Illegal Transition (409)
+              Illegal (409)
             </button>
           </div>
 
           <div
             role="status"
             aria-live="polite"
-            className={`px-3.5 py-2.5 rounded-xl text-xs font-medium border ${
+            className={`px-3 py-2 rounded-lg text-xs font-medium border ${
               banner.kind === "ok"
                 ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
                 : banner.kind === "err"

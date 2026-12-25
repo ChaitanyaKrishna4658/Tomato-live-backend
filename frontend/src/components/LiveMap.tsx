@@ -15,6 +15,9 @@ interface LiveMapProps {
   onToggleSimulate: () => void;
 }
 
+// Free, zero-API-key OpenStreetMap tiles (dark mode styled cleanly via CSS filter)
+const OSM_TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+
 export function LiveMap({
   center,
   restaurants,
@@ -28,7 +31,6 @@ export function LiveMap({
 }: LiveMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
-  const tileRef = useRef<L.TileLayer | null>(null);
   const restMarkerRef = useRef<L.Marker | null>(null);
   const dropMarkerRef = useRef<L.CircleMarker | null>(null);
   const routeLineRef = useRef<L.Polyline | null>(null);
@@ -43,20 +45,14 @@ export function LiveMap({
     );
     mapRef.current = map;
 
-    tileRef.current = L.tileLayer(
-      isDark
-        ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-        : "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
-      {
-        maxZoom: 19,
-        attribution: "&copy; OpenStreetMap &copy; CARTO",
-      }
-    ).addTo(map);
+    L.tileLayer(OSM_TILE_URL, {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap contributors",
+    }).addTo(map);
 
     return () => {
       map.remove();
       mapRef.current = null;
-      tileRef.current = null;
       restMarkerRef.current = null;
       dropMarkerRef.current = null;
       routeLineRef.current = null;
@@ -65,25 +61,7 @@ export function LiveMap({
     };
   }, [center.lat, center.lng]);
 
-  // Swap tile theme dynamically
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    if (tileRef.current) {
-      map.removeLayer(tileRef.current);
-    }
-    tileRef.current = L.tileLayer(
-      isDark
-        ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-        : "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
-      {
-        maxZoom: 19,
-        attribution: "&copy; OpenStreetMap &copy; CARTO",
-      }
-    ).addTo(map);
-  }, [isDark]);
-
-  // Sync markers and trails
+  // Sync markers, route polyline, and live GPS breadcrumb trail
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -111,7 +89,7 @@ export function LiveMap({
         dropMarkerRef.current = L.circleMarker(dropPos, {
           radius: 9,
           color: "#ffffff",
-          weight: 2,
+          weight: 2.5,
           fillColor: "#3b82f6",
           fillOpacity: 1,
         })
@@ -129,9 +107,9 @@ export function LiveMap({
         if (!routeLineRef.current) {
           routeLineRef.current = L.polyline(line, {
             color: "#ef4444",
-            weight: 2,
-            opacity: 0.7,
-            dashArray: "6 8",
+            weight: 2.5,
+            opacity: 0.85,
+            dashArray: "7 8",
           }).addTo(map);
         } else {
           routeLineRef.current.setLatLngs(line);
@@ -153,8 +131,8 @@ export function LiveMap({
       if (!trailLineRef.current) {
         trailLineRef.current = L.polyline(trail, {
           color: "#10b981",
-          weight: 3.5,
-          opacity: 0.9,
+          weight: 4,
+          opacity: 0.95,
         }).addTo(map);
       } else {
         trailLineRef.current.setLatLngs(trail);
@@ -164,7 +142,7 @@ export function LiveMap({
       trailLineRef.current = null;
     }
 
-    // Cleanup old rider markers when fleet resets
+    // Remove stale rider markers
     const activeIds = new Set(riders.map((r) => r.id));
     for (const [id, m] of riderMarkersRef.current.entries()) {
       if (!activeIds.has(id)) {
@@ -176,7 +154,7 @@ export function LiveMap({
     for (const rider of riders) {
       const isAssigned = order?.rider_id === rider.id;
       const bg = isAssigned ? "#10b981" : "#64748b";
-      const size = isAssigned ? 18 : 12;
+      const size = isAssigned ? 18 : 13;
       const icon = L.divIcon({
         className: "",
         html: `<div class="rider-dot-marker" style="width:${size}px;height:${size}px;background:${bg};"></div>`,
@@ -198,11 +176,12 @@ export function LiveMap({
   }, [restaurants, riders, order, trail]);
 
   return (
-    <div className="mission-card p-4 flex flex-col gap-3">
+    <div className="mission-card p-3.5 flex flex-col gap-2.5 h-full">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Radio className="w-4 h-4 text-red-500" aria-hidden="true" />
-          <h2 className="text-sm font-bold tracking-tight">Live Radar Map &amp; GPS Trail</h2>
+          <Radio className="w-4 h-4 text-red-500 animate-pulse" aria-hidden="true" />
+          <h2 className="text-sm font-bold tracking-tight">Live City Radar</h2>
+          <span className="text-[11px] font-mono text-muted">Bengaluru · 12.9716, 77.5946</span>
         </div>
         <button
           type="button"
@@ -210,37 +189,44 @@ export function LiveMap({
           onClick={onToggleSimulate}
           className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
             simulating
-              ? "bg-red-600 text-white hover:bg-red-500"
-              : "bg-emerald-600 text-white hover:bg-emerald-500"
+              ? "bg-red-600 text-white hover:bg-red-500 shadow-md shadow-red-600/25"
+              : "bg-emerald-600 text-white hover:bg-emerald-500 shadow-md shadow-emerald-600/25"
           }`}
         >
           <Navigation className="w-3.5 h-3.5" aria-hidden="true" />
-          {simulating ? "Stop Rider Ride" : "Simulate Live Ride"}
+          {simulating ? "Stop Live Ride" : "Simulate Live Ride"}
         </button>
       </div>
 
       <div
         ref={containerRef}
-        className="w-full h-[380px] rounded-xl overflow-hidden border border-[var(--border-subtle)]"
+        className={`w-full h-[460px] rounded-xl overflow-hidden border border-[var(--border-subtle)] ${
+          isDark ? "map-dark" : ""
+        }`}
         aria-label="Live delivery radar map"
       />
 
-      <div className="flex flex-wrap items-center gap-4 text-xs text-muted">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-red-500" aria-hidden="true" />
-          Restaurant Radar
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-blue-500" aria-hidden="true" />
-          Dropoff Beacon
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" aria-hidden="true" />
-          Assigned Rider + Trail
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-slate-500" aria-hidden="true" />
-          Idle Online Riders
+      <div className="flex flex-wrap items-center justify-between gap-3 text-[11px] text-muted px-0.5">
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-red-500 shadow-sm shadow-red-500/60" aria-hidden="true" />
+            Restaurant Radar
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-blue-500" aria-hidden="true" />
+            Customer Dropoff
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" aria-hidden="true" />
+            Assigned Rider &amp; Trail
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-slate-500" aria-hidden="true" />
+            Idle Fleet
+          </span>
+        </div>
+        <span className="font-mono text-[10px]">
+          {trail.length > 0 ? `${trail.length} GPS pts` : "OpenStreetMap · Keyless"}
         </span>
       </div>
     </div>

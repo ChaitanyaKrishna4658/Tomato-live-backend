@@ -96,6 +96,36 @@ body,
   font-family: inherit;
 }
 
+/* Crisp dark-mode map tiles from free keyless OpenStreetMap */
+.map-dark .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(92%) saturate(75%);
+}
+
+.map-dark .leaflet-control-zoom a {
+  background-color: #181d28 !important;
+  color: #f1f5f9 !important;
+  border-color: #2b3344 !important;
+}
+
+.map-dark .leaflet-control-zoom a:hover {
+  background-color: #232a3a !important;
+}
+
+.map-dark .leaflet-control-attribution {
+  background: rgba(15, 20, 30, 0.8) !important;
+  color: #94a3b8 !important;
+}
+
+.map-dark .leaflet-control-attribution a {
+  color: #cbd5e1 !important;
+}
+
+.hero-glow {
+  background-image:
+    radial-gradient(600px circle at 10% -10%, rgba(239, 68, 68, 0.12), transparent 60%),
+    radial-gradient(500px circle at 90% 0%, rgba(16, 185, 129, 0.08), transparent 60%);
+}
+
 @keyframes lane-fill {
   from {
     width: 0%;
