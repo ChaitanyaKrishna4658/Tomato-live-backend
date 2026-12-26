@@ -165,19 +165,19 @@ function buildDeterministicAnswer(
   delay: DelayClassification
 ): string {
   const q = question.toLowerCase();
-  const asksDelay = /late|delay|slow|why|long|wait|stuck|issue|problem/.test(q);
-  const asksEta = /eta|when|how long|time|arrive|minutes/.test(q);
-  const asksWhere = /where|track|location|far|status/.test(q);
-  const asksRider = /rider|driver|delivery person|who/.test(q);
-  const asksPayment = /pay|paid|payment|total|price|bill|cost|amount/.test(q);
+  const asksPayment = /\b(pay|paid|payment|total|price|bill|cost|amount|charge|money)\b/.test(q);
+  const asksRider = /\b(rider|driver|delivery person|delivery partner|who is|who)\b/.test(q);
+  const asksDelay = /\b(late|delay|delayed|slow|why|long|wait|waiting|stuck|issue|problem)\b/.test(q);
+  const asksEta = /\b(eta|when|how long|time|arrive|arriving|minutes|mins)\b/.test(q);
+  const asksWhere = /\b(where|track|location|far)\b/.test(q);
 
   const etaShort =
     riderEta.eta_minutes !== null && order.status !== "DELIVERED" && order.status !== "CANCELLED"
       ? `~${riderEta.eta_minutes} min`
       : null;
 
-  // 1. Payment / bill question
-  if (asksPayment && !asksDelay && !asksWhere) {
+  // 1. Payment / bill question (takes priority even when question says "payment status")
+  if (asksPayment && !asksWhere && !asksDelay) {
     return `Total: ₹${order.total}. Payment status: ${order.payment_status}. Order status: ${order.status}.`;
   }
 
@@ -195,7 +195,7 @@ function buildDeterministicAnswer(
   // 3. Delay-focused question ("Why is it late?")
   if (asksDelay && !asksWhere) {
     if (order.status === "DELIVERED") {
-      return `Good news — your order is already DELIVERED.`;
+      return `Your order is already DELIVERED — no active delay.`;
     }
     if (order.status === "CANCELLED") {
       return `Your order is CANCELLED${order.cancel_reason ? ` (${order.cancel_reason})` : ""}.`;
@@ -207,7 +207,7 @@ function buildDeterministicAnswer(
   }
 
   // 4. ETA-focused question ("How long?" / "What is the ETA?")
-  if (asksEta && !asksDelay && !asksWhere) {
+  if (asksEta && !asksWhere && !asksDelay) {
     if (order.status === "DELIVERED") {
       return `Your order has already been DELIVERED.`;
     }

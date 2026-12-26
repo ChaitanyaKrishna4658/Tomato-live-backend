@@ -567,8 +567,14 @@ export default function App() {
           ? { lat: liveOrder.delivery_lat, lng: liveOrder.delivery_lng }
           : { lat: rest.lat, lng: rest.lng };
 
-      const nextLat = rider.lat + (target.lat - rider.lat) * 0.25;
-      const nextLng = rider.lng + (target.lng - rider.lng) * 0.25;
+      const dLat = target.lat - rider.lat;
+      const dLng = target.lng - rider.lng;
+      const distDeg = Math.hypot(dLat, dLng);
+
+      // Step smoothly toward target (snap cleanly when close so simulation reaches exact pin)
+      const stepFactor = distDeg < 0.0012 ? 1 : 0.28;
+      const nextLat = rider.lat + dLat * stepFactor;
+      const nextLng = rider.lng + dLng * stepFactor;
 
       const res = await apiCall(apiBase, `/api/riders/${rider.id}/location`, {
         method: "POST",
@@ -584,6 +590,38 @@ export default function App() {
         setPingLatencies((prev) => [...prev.slice(-14), { tick: `#${pingCountRef.current}`, ms: res.latencyMs }]);
         setRiders((prev) => prev.map((r) => (r.id === rider.id ? { ...r, lat: nextLat, lng: nextLng } : r)));
         setTrail((prev) => [...prev.slice(-40), [nextLat, nextLng]]);
+      }
+
+      // Auto-advance simulated rider when arriving at restaurant (PICKED_UP) or dropoff (DELIVERED)
+      const remainingDeg = Math.hypot(target.lat - nextLat, target.lng - nextLng);
+      if (remainingDeg < 0.0002) {
+        if (liveOrder.status === "READY") {
+          const picked = await apiCall<OrderData>(apiBase, `/api/orders/${liveOrder.id}/status`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${rider.token}` },
+            body: JSON.stringify({ status: "PICKED_UP" }),
+          });
+          if (picked.ok) {
+            setOrder(picked.data);
+            pushEta(picked.data.eta_seconds);
+            pushLog("STATE", `Rider arrived at restaurant → auto PICKED_UP (${picked.latencyMs}ms)`, "ok");
+            setBanner({ text: "Rider picked up the food! Now heading to customer dropoff…", kind: "ok" });
+          }
+        } else if (liveOrder.status === "PICKED_UP") {
+          const done = await apiCall<OrderData>(apiBase, `/api/orders/${liveOrder.id}/status`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${rider.token}` },
+            body: JSON.stringify({ status: "DELIVERED" }),
+          });
+          if (done.ok) {
+            setOrder(done.data);
+            pushEta(0);
+            stopSim();
+            pushLog("STATE", `Rider arrived at dropoff → auto DELIVERED (${done.latencyMs}ms)`, "ok");
+            setBanner({ text: "Rider arrived and delivered the order! Capacity released.", kind: "ok" });
+            void refreshHealth();
+          }
+        }
       }
     };
 
