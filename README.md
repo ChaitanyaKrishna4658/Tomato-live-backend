@@ -11,6 +11,15 @@ Backend service for real-time food delivery dispatch, high-frequency rider GPS i
 
 > The React + Vite + Tailwind CSS v4 + Leaflet + Recharts frontend lives in [`frontend/`](./frontend) and is built into the production image served at `/app`.
 
+### Quick Demo Walkthrough (on `/app`)
+
+1. Click **`1. Seed 8 Riders`** — seeds 8 online riders (with automatic 20s heartbeats), 2 restaurants, and 1 customer.
+2. Click **`2. Place Order`** — creates an order (`PLACED`) and opens a live SSE tracking stream. *(Click **`Replay Key`** to verify idempotency returns HTTP `200` with the same order ID.)*
+3. Enter `whsec_aiopen_r2_test` in the `🔑` box → click **`3. Pay`** (or click **`Forged (401)`** first to verify tampered signatures are rejected). Order moves `PLACED → ACCEPTED`.
+4. Click **`4. READY`** — enqueues async dispatch and surfaces the nearest rider's offer under **Active Offers**.
+5. Click **`Fire 5× Concurrent`** — sends 5 parallel accepts proving **1 × `200 WINNER` and 4 × `409 BLOCKED`** (zero double-assignment).
+6. Click **`Simulate Live Ride`** above the map — streams live GPS pings, trail polyline, ETA decay, and latency charts. Confirm **`5. PICKED_UP`** → **`6. DELIVERED`**, and test **`Grounded AI Support Copilot`** below.
+
 ## Architecture
 
 ```
