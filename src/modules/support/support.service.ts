@@ -165,45 +165,99 @@ function buildDeterministicAnswer(
   delay: DelayClassification
 ): string {
   const q = question.toLowerCase();
-  const asksDelay = /late|delay|slow|why|long|wait|stuck/.test(q);
-  const etaPhrase =
+  const asksDelay = /late|delay|slow|why|long|wait|stuck|issue|problem/.test(q);
+  const asksEta = /eta|when|how long|time|arrive|minutes/.test(q);
+  const asksWhere = /where|track|location|far|status/.test(q);
+  const asksRider = /rider|driver|delivery person|who/.test(q);
+  const asksPayment = /pay|paid|payment|total|price|bill|cost|amount/.test(q);
+
+  const etaShort =
     riderEta.eta_minutes !== null && order.status !== "DELIVERED" && order.status !== "CANCELLED"
-      ? ` Estimated ETA: ~${riderEta.eta_minutes} min (${riderEta.eta_seconds}s).`
-      : "";
+      ? `~${riderEta.eta_minutes} min`
+      : null;
 
-  let statusLine = `Your order (${order.id}) from ${order.restaurant_name} is currently ${order.status}.`;
+  // 1. Payment / bill question
+  if (asksPayment && !asksDelay && !asksWhere) {
+    return `Total: ₹${order.total}. Payment status: ${order.payment_status}. Order status: ${order.status}.`;
+  }
 
-  if (order.status === "PLACED") {
-    statusLine = `Your order (${order.id}) is currently PLACED (payment status: ${order.payment_status}). It will move to ACCEPTED once payment is confirmed.`;
-  } else if (order.status === "ACCEPTED") {
-    statusLine = `Your order (${order.id}) is ACCEPTED and being prepared by ${order.restaurant_name}.${etaPhrase}`;
-  } else if (order.status === "READY") {
-    if (order.rider_id) {
-      const dist =
-        riderEta.distance_to_next_stop_km !== null
-          ? ` (${riderEta.distance_to_next_stop_km} km from the restaurant)`
-          : "";
-      statusLine = `Your order (${order.id}) is READY. Rider ${order.rider_id} is assigned${dist} and heading to pick it up.${etaPhrase}`;
-    } else {
-      statusLine = `Your order (${order.id}) is READY at ${order.restaurant_name}. We are currently matching a rider (dispatch status: ${order.dispatch_status}).${etaPhrase}`;
+  // 2. Rider identity question
+  if (asksRider && !asksDelay && !asksWhere) {
+    if (!order.rider_id) {
+      return `No rider is assigned yet. Order status is ${order.status} (dispatch: ${order.dispatch_status}).`;
     }
-  } else if (order.status === "PICKED_UP") {
-    const dist =
-      riderEta.distance_to_next_stop_km !== null
-        ? ` Rider is ${riderEta.distance_to_next_stop_km} km away.`
-        : "";
-    statusLine = `Your order (${order.id}) is PICKED_UP and on its way to you.${dist}${etaPhrase}`;
-  } else if (order.status === "DELIVERED") {
-    statusLine = `Your order (${order.id}) has been DELIVERED.`;
-  } else if (order.status === "CANCELLED") {
-    statusLine = `Your order (${order.id}) is CANCELLED.${order.cancel_reason ? ` Reason: ${order.cancel_reason}.` : ""}`;
+    const onlineText = riderEta.rider_online ? "online" : "currently offline";
+    const distText =
+      riderEta.distance_to_next_stop_km !== null ? `, ${riderEta.distance_to_next_stop_km} km away` : "";
+    return `Your rider is ${order.rider_id.slice(0, 8)} (${onlineText}${distText}). Order status: ${order.status}.`;
   }
 
+  // 3. Delay-focused question ("Why is it late?")
+  if (asksDelay && !asksWhere) {
+    if (order.status === "DELIVERED") {
+      return `Good news — your order is already DELIVERED.`;
+    }
+    if (order.status === "CANCELLED") {
+      return `Your order is CANCELLED${order.cancel_reason ? ` (${order.cancel_reason})` : ""}.`;
+    }
+    if (delay.is_delayed) {
+      return `Delay reason [${delay.category}]: ${delay.summary} (Status: ${order.status}${etaShort ? `, ETA: ${etaShort}` : ""}).`;
+    }
+    return `No delay detected — your order is on track (Status: ${order.status}${etaShort ? `, ETA: ${etaShort}` : ""}). ${delay.summary}`;
+  }
+
+  // 4. ETA-focused question ("How long?" / "What is the ETA?")
+  if (asksEta && !asksDelay && !asksWhere) {
+    if (order.status === "DELIVERED") {
+      return `Your order has already been DELIVERED.`;
+    }
+    if (order.status === "CANCELLED") {
+      return `Your order is CANCELLED, so there is no ETA.`;
+    }
+    const distText =
+      riderEta.distance_to_next_stop_km !== null ? ` (${riderEta.distance_to_next_stop_km} km away)` : "";
+    return `ETA: ${etaShort ?? "calculating"}${distText}. Current status: ${order.status}.`;
+  }
+
+  // 5. Location / status / combined question ("Where is my order?")
+  let core: string;
+  switch (order.status) {
+    case "PLACED":
+      core = `Status: PLACED. Waiting for payment confirmation (payment: ${order.payment_status}).`;
+      break;
+    case "ACCEPTED":
+      core = `Status: ACCEPTED. ${order.restaurant_name} is preparing your food${etaShort ? ` (ETA: ${etaShort})` : ""}.`;
+      break;
+    case "READY":
+      if (order.rider_id) {
+        const dist =
+          riderEta.distance_to_next_stop_km !== null ? `, ${riderEta.distance_to_next_stop_km} km from restaurant` : "";
+        core = `Status: READY at ${order.restaurant_name}. Rider assigned${dist}${etaShort ? ` (ETA: ${etaShort})` : ""}.`;
+      } else {
+        core = `Status: READY at ${order.restaurant_name}. Finding a nearby rider (dispatch: ${order.dispatch_status})${etaShort ? ` (ETA: ${etaShort})` : ""}.`;
+      }
+      break;
+    case "PICKED_UP": {
+      const dist =
+        riderEta.distance_to_next_stop_km !== null ? ` Rider is ${riderEta.distance_to_next_stop_km} km away.` : "";
+      core = `Status: PICKED_UP — on the way to you.${dist}${etaShort ? ` ETA: ${etaShort}.` : ""}`;
+      break;
+    }
+    case "DELIVERED":
+      core = `Status: DELIVERED. Enjoy your meal!`;
+      break;
+    case "CANCELLED":
+      core = `Status: CANCELLED.${order.cancel_reason ? ` Reason: ${order.cancel_reason}.` : ""}`;
+      break;
+    default:
+      core = `Status: ${order.status}.`;
+  }
+
+  // Only append delay reason if the user asked about delay or the order is actually delayed
   if (asksDelay || delay.is_delayed) {
-    return `${statusLine} Delay check [${delay.category}]: ${delay.summary}`;
+    return `${core} Delay [${delay.category}]: ${delay.summary}`;
   }
-
-  return statusLine;
+  return core;
 }
 
 async function callGeminiGrounded(

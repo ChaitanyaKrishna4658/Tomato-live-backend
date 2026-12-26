@@ -80,6 +80,7 @@ export default function App() {
   const sseRef = useRef<EventSource | null>(null);
   const offerTimerRef = useRef<number | null>(null);
   const simTimerRef = useRef<number | null>(null);
+  const heartbeatTimerRef = useRef<number | null>(null);
   const pingCountRef = useRef(0);
   const orderRef = useRef<OrderData | null>(null);
   const ridersRef = useRef<RiderActor[]>([]);
@@ -129,13 +130,38 @@ export default function App() {
     setSseState("Offline");
   }, []);
 
+  const stopHeartbeat = useCallback(() => {
+    if (heartbeatTimerRef.current !== null) {
+      window.clearInterval(heartbeatTimerRef.current);
+      heartbeatTimerRef.current = null;
+    }
+  }, []);
+
+  const startHeartbeat = useCallback(() => {
+    stopHeartbeat();
+    // Keep idle demo riders online (prevents M3 60s silent offline timeout mid-demo)
+    heartbeatTimerRef.current = window.setInterval(() => {
+      const currRiders = ridersRef.current;
+      const assignedId = orderRef.current?.rider_id;
+      for (const r of currRiders) {
+        if (r.id === assignedId) continue;
+        void apiCall(apiBase, `/api/riders/${r.id}/location`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${r.token}` },
+          body: JSON.stringify({ lat: r.lat, lng: r.lng, speed_mps: 0 }),
+        });
+      }
+    }, 20000);
+  }, [apiBase, stopHeartbeat]);
+
   useEffect(() => {
     return () => {
       stopOfferPoll();
       stopSim();
+      stopHeartbeat();
       closeSse();
     };
-  }, [stopOfferPoll, stopSim, closeSse]);
+  }, [stopOfferPoll, stopSim, stopHeartbeat, closeSse]);
 
   const refreshHealth = useCallback(async () => {
     const res = await apiCall<HealthData>(apiBase, "/health");
@@ -292,6 +318,7 @@ export default function App() {
       kind: "ok",
     });
     pushLog("EVAL", `Seeded 8 riders, 2 restaurants, 1 customer in ${res.latencyMs}ms`, "ok");
+    startHeartbeat();
     void refreshHealth();
   };
 
@@ -322,7 +349,7 @@ export default function App() {
       return;
     }
 
-    const replayed = res.headers.get("Idempotency-Replayed") === "true";
+    const replayed = res.headers.get("Idempotency-Replayed") === "true" || res.status === 200;
     setLastIdemKey(key);
     setOrder(res.data);
     setRaceResults([]);

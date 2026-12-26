@@ -14,7 +14,9 @@ interface SupportCopilotProps {
 const PRESETS = [
   "Where is my order?",
   "Why is it late?",
-  "What is the exact status and ETA?",
+  "What is the ETA?",
+  "Who is my rider?",
+  "What is the total and payment status?",
 ];
 
 export function SupportCopilot({

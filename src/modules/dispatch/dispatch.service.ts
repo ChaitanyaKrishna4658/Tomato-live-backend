@@ -81,11 +81,12 @@ export async function processDispatchJob(job: DispatchJob): Promise<void> {
     );
     if (nearby.length === 0) continue;
 
-    // Load DB availability and active orders for batching eligibility
+    // Load DB capacity and active orders for batching eligibility.
+    // Online liveness is already authoritatively verified by locationStore.findNearbyRiders;
+    // avoid filtering on lagged DB isOnline flag (write-behind flushes every 5s).
     const dbRiders = await prisma.rider.findMany({
       where: {
         id: { in: nearby.map((n) => n.riderId) },
-        isOnline: true,
       },
       include: {
         orders: {
@@ -167,12 +168,22 @@ export async function processDispatchJob(job: DispatchJob): Promise<void> {
   if (!selectedCandidate) {
     // No riders available right now — mark SEARCHING and retry shortly if attempts remain
     const nextAttempt = order.dispatchAttempts + 1;
+    const nextStatus = nextAttempt >= 10 ? "FAILED" : "SEARCHING";
     await prisma.order.update({
       where: { id: order.id },
       data: {
-        dispatchStatus: nextAttempt >= 10 ? "FAILED" : "SEARCHING",
+        dispatchStatus: nextStatus,
         dispatchAttempts: nextAttempt,
       },
+    });
+
+    realtimeHub.publish(order.id, "dispatch", {
+      dispatch_status: nextStatus,
+      attempt: nextAttempt,
+      message:
+        nextStatus === "FAILED"
+          ? "No online riders available after max attempts"
+          : `No online rider available yet (attempt ${nextAttempt}); retrying`,
     });
 
     await prisma.orderEvent.create({

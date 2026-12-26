@@ -31,7 +31,11 @@ export function createApp() {
       contentSecurityPolicy: false,
     })
   );
-  app.use(cors());
+  app.use(
+    cors({
+      exposedHeaders: ["Idempotency-Replayed", "X-Request-Id"],
+    })
+  );
 
   if (env.NODE_ENV !== "test") {
     app.use(morgan("tiny"));
