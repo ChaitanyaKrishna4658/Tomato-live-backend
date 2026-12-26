@@ -20,7 +20,103 @@ Backend service for real-time food delivery dispatch, high-frequency rider GPS i
 5. Click **`Fire 5× Concurrent`** — sends 5 parallel accepts proving **1 × `200 WINNER` and 4 × `409 BLOCKED`** (zero double-assignment).
 6. Click **`Simulate Live Ride`** above the map — streams live GPS pings, trail polyline, ETA decay, and latency charts. Confirm **`5. PICKED_UP`** → **`6. DELIVERED`**, and test **`Grounded AI Support Copilot`** below.
 
-## Architecture
+### How Tomato Live Works (Simple Flow)
+
+```mermaid
+flowchart TD
+    A["1. Customer Places Order (Duplicates blocked automatically)"] --> B["2. Payment Confirmed (Fake or repeated payments rejected)"]
+    B --> C["3. Restaurant Accepts & Cooks (Marks food READY)"]
+    C --> D["4. Background Finder (Picks the nearest free rider)"]
+    D --> E{"5. Rider Accepts within 30 seconds?"}
+    E -->|"No / Timeout"| D
+    E -->|"Yes (Only 1 rider can win)"| F["6. Live Tracking Starts (Map moves & ETA updates live)"]
+    F --> G["7. Rider Picks Up Food (PICKED_UP)"]
+    G --> H["8. Food Delivered (DELIVERED & rider freed)"]
+
+    I["AI Support Chat (Checks real order data — never guesses)"] -.-> C
+    I -.-> F
+    I -.-> H
+```
+
+```text
+Order Placed ──► Payment Verified ──► Food Ready ──► Nearest Free Rider Found
+     ──► Rider Accepts (30s limit, no duplicates) ──► Live Map + ETA
+     ──► Picked Up ──► Delivered (rider freed for next order)
+```
+
+## Architecture & End-to-End Flow
+
+```mermaid
+flowchart TD
+    subgraph S0["0. Entry, Security & Observability"]
+        CLI["Clients / Eval Harness / Simulator (scripts/simulator.ts)"]
+        UI["React Mission Control UI (/app) & Swagger Docs (/docs)"]
+        RL["Tiered Rate Limiter + Helmet + CORS"]
+        AUTH["JWT Auth (CUSTOMER / RESTAURANT / RIDER / ADMIN) + Zod Validation"]
+        ERR["Consistent Error Format (code, message, details, request_id)"]
+        CLI --> RL
+        UI --> RL
+        RL --> AUTH
+        AUTH -->|"401 / 403 / 400"| ERR
+    end
+
+    subgraph S1["1. Actors & Idempotent Order Creation (M1, M2, Bonus)"]
+        AUTH -->|"POST /api/eval/actors (env-gated)"| SEED["Seed Riders, Restaurants & Customer (JWT)"]
+        AUTH -->|"POST /api/orders + Idempotency-Key"| IDEM{"Key Already Exists?"}
+        IDEM -->|"Yes"| REPLAY["Return Same Order (HTTP 200)"]
+        IDEM -->|"No"| SURGE["Surge Engine: Demand/Supply Multiplier & Radius"]
+        SURGE --> ORD["Create Order: PLACED (total, subtotal, surge)"]
+    end
+
+    subgraph S2["2. Signed Payment Webhook (M6)"]
+        ORD --> WH["POST /api/payments/webhook (Raw Body)"]
+        WH --> SIG{"HMAC-SHA256 + 300s Replay Window Valid?"}
+        SIG -->|"No"| WH401["Reject HTTP 401"]
+        SIG -->|"Yes"| DUP{"event_id Duplicate?"}
+        DUP -->|"Yes"| WHDUP["Ignore Safely (HTTP 200 duplicate:true)"]
+        DUP -->|"No"| PAID["Mark PAID & Auto-Transition PLACED to ACCEPTED"]
+    end
+
+    subgraph S3["3. Async Dispatch Queue & Race Safety (M4, Bonus)"]
+        PAID -->|"Restaurant: POST /status READY"| READY["Commit READY + Enqueue Job (Async)"]
+        READY --> Q["Dispatch Queue (8 Workers, Retries + Backoff)"]
+        Q --> GEO["Spatial Grid (~1.1km Buckets) + Surge Radius + 2-Order Batching Bonus"]
+        GEO --> FOUND{"Eligible Rider Found?"}
+        FOUND -->|"No"| RETRY["SSE: SEARCHING + Retry (or FAILED)"]
+        FOUND -->|"Yes"| OFFER["Create Offer (30s TTL) + SSE: OFFERED"]
+        OFFER --> RESP{"Rider Response / Timeout"}
+        RESP -->|"Silent > 30s or Reject"| REAP["2s Reaper: EXPIRED & Re-Dispatch Next Rider"]
+        REAP --> Q
+        RESP -->|"Concurrent Accept Requests"| TX["PG Txn (Fixed Lock: Offer -> Order -> Rider)"]
+        TX --> WIN["1st Request: HTTP 200 ASSIGNED + DB UNIQUE Lock + CHECK 0<=active<=capacity"]
+        TX --> LOSE["Competing Requests: HTTP 409 CONFLICT"]
+    end
+
+    subgraph S4["4. Live Location, Tracking, Delivery & Cancel (M2, M3, M5)"]
+        WIN --> PING["Rider GPS Pings (every 5s)"]
+        PING --> GRID["O(1) Spatial Grid Update + 5s Write-Behind DB Flush"]
+        PING --> OFF["Silent > 60s? 5s Reaper Marks Offline"]
+        GRID --> SSE["SSE /api/orders/:id/track (snapshot / status / dispatch / location + ETA)"]
+        WIN -->|"Rider: PICKED_UP"| PU["Status: PICKED_UP"]
+        PU -->|"Rider: DELIVERED"| DEL["Status: DELIVERED + Release Rider Capacity"]
+        ORD -->|"Legal Cancel"| CXL["Status: CANCELLED (Release Rider + Cancel Offers)"]
+        PAID -->|"Legal Cancel"| CXL
+        READY -->|"Restaurant/Admin Cancel"| CXL
+        PU -->|"Illegal Jump / Post-Pickup Cancel"| ILL["Blocked: HTTP 409 INVALID_TRANSITION"]
+    end
+
+    subgraph S5["5. Grounded AI Support & Ops (M7)"]
+        ASK["POST /api/support/ask"] --> TOOLS["4 Real Tools: Order + Timeline + Rider ETA + Delay Classifier"]
+        TOOLS --> ANS["Grounded Answer (Exact Status, Optional Gemini/OpenAI)"]
+        TOOLS --> OPS["Ops Endpoints: GET /api/ops/delays & GET /api/ops/metrics"]
+    end
+
+    ORD -.-> ASK
+    PAID -.-> ASK
+    OFFER -.-> ASK
+    PU -.-> ASK
+    DEL -.-> ASK
+```
 
 ```
 HTTP API (Express 5 + Zod + JWT)
