@@ -22,29 +22,98 @@ Backend service for real-time food delivery dispatch, high-frequency rider GPS i
 
 ### How Tomato Live Works (Simple Flow)
 
-```mermaid
-flowchart TD
-    A["1. Customer Places Order (Duplicates blocked automatically)"] --> B["2. Payment Confirmed (Fake or repeated payments rejected)"]
-    B --> C["3. Restaurant Accepts & Cooks (Marks food READY)"]
-    C --> D["4. Background Finder (Picks the nearest free rider)"]
-    D --> E{"5. Rider Accepts within 30 seconds?"}
-    E -->|"No / Timeout"| D
-    E -->|"Yes (Only 1 rider can win)"| F["6. Live Tracking Starts (Map moves & ETA updates live)"]
-    F --> G["7. Rider Picks Up Food (PICKED_UP)"]
-    G --> H["8. Food Delivered (DELIVERED & rider freed)"]
+> Scroll down step by step, and click any **`▸`** arrow to expand the details clearly.
 
-    I["AI Support Chat (Checks real order data — never guesses)"] -.-> C
-    I -.-> F
-    I -.-> H
-```
+<details>
+<summary><strong>1. Customer Places Order</strong> — duplicates blocked automatically</summary>
+<br/>
 
-```text
-Order Placed ──► Payment Verified ──► Food Ready ──► Nearest Free Rider Found
-     ──► Rider Accepts (30s limit, no duplicates) ──► Live Map + ETA
-     ──► Picked Up ──► Delivered (rider freed for next order)
-```
+Calls `POST /api/orders` with an `Idempotency-Key` header. If the network retries the same key, the backend returns the **exact same order (`HTTP 200`)** instead of creating a duplicate. Status starts at **`PLACED`**.
 
-## Architecture & End-to-End Flow
+</details>
+
+<p align="center"><strong>↓</strong></p>
+
+<details>
+<summary><strong>2. Payment Confirmed</strong> — fake or repeated payments rejected</summary>
+<br/>
+
+A signed webhook hits `POST /api/payments/webhook` with `X-Signature: t=<unix>,v1=<HMAC-SHA256>`. Forged or replayed (>300s old) events are rejected with **`HTTP 401`**. Duplicates are safely ignored. Valid payment automatically moves the order **`PLACED → ACCEPTED`**.
+
+</details>
+
+<p align="center"><strong>↓</strong></p>
+
+<details>
+<summary><strong>3. Restaurant Accepts &amp; Marks Food READY</strong> — triggers background dispatch</summary>
+<br/>
+
+When cooking finishes, the restaurant calls `POST /api/orders/:id/status` with `{"status": "READY"}`. The HTTP request returns right away while an **async background queue** finds the nearest free rider (with surge &amp; 2-order batching awareness).
+
+</details>
+
+<p align="center"><strong>↓</strong></p>
+
+<details>
+<summary><strong>4. Nearest Free Rider Offered (30s Limit)</strong> — auto moves to next rider</summary>
+<br/>
+
+The closest online rider with free capacity receives an offer that expires in **30 seconds**. If they reject or don't respond, a 2s background reaper marks it `EXPIRED` and automatically offers the next nearest rider.
+
+</details>
+
+<p align="center"><strong>↓</strong></p>
+
+<details>
+<summary><strong>5. Rider Accepts Safely</strong> — zero double-assignment</summary>
+<br/>
+
+Even if **5 accept requests** arrive at the exact same millisecond, a PostgreSQL transaction (`Offer → Order → Rider` lock order) plus DB `UNIQUE` and `CHECK` constraints let strictly **1 winner (`HTTP 200`)** claim the order and reject the other 4 with **`HTTP 409`**.
+
+</details>
+
+<p align="center"><strong>↓</strong></p>
+
+<details>
+<summary><strong>6. Live Tracking &amp; Dynamic ETA</strong> — map moves in real time</summary>
+<br/>
+
+Riders ping GPS every 5s into an O(1) spatial grid (silent >60s riders go offline). Customers subscribe via SSE (`GET /api/orders/:id/track`) and see live status, rider coordinates, and updating `eta_seconds` immediately.
+
+</details>
+
+<p align="center"><strong>↓</strong></p>
+
+<details>
+<summary><strong>7. Rider Picks Up Food</strong> — status moves to PICKED_UP</summary>
+<br/>
+
+After reaching the restaurant, the rider confirms `PICKED_UP` (`READY → PICKED_UP`). Illegal skips or reverse jumps are blocked with **`HTTP 409`**.
+
+</details>
+
+<p align="center"><strong>↓</strong></p>
+
+<details>
+<summary><strong>8. Food Delivered</strong> — status moves to DELIVERED &amp; rider is freed</summary>
+<br/>
+
+The rider confirms `DELIVERED` (`PICKED_UP → DELIVERED`), which atomically decrements `active_order_count` so the rider can immediately take new orders.
+
+</details>
+
+<p align="center"><strong>↕</strong></p>
+
+<details>
+<summary><strong>AI Support Chat (Anytime)</strong> — grounded in real order data, never guesses</summary>
+<br/>
+
+At any step, `POST /api/support/ask` runs 4 real read-only tools (`get_order_details`, `get_order_timeline`, `get_rider_location_and_eta`, `classify_delay_reason`) to give a short, accurate answer and classify delays for ops (`GET /api/ops/delays`).
+
+</details>
+
+<details>
+<summary><strong>Full Technical Architecture Flowchart (click to expand)</strong></summary>
 
 ```mermaid
 flowchart TD
@@ -117,6 +186,8 @@ flowchart TD
     PU -.-> ASK
     DEL -.-> ASK
 ```
+
+</details>
 
 ```
 HTTP API (Express 5 + Zod + JWT)

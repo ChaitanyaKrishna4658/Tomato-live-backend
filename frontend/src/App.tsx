@@ -23,6 +23,7 @@ import { LiveMap } from "./components/LiveMap";
 import { TelemetryCharts } from "./components/TelemetryCharts";
 import { RaceVisualizer } from "./components/RaceVisualizer";
 import { SupportCopilot } from "./components/SupportCopilot";
+import { ProjectFlowChart } from "./components/ProjectFlowChart";
 import type {
   CustomerActor,
   EtaPoint,
@@ -1055,6 +1056,13 @@ export default function App() {
             </div>
           </div>
         </section>
+
+        {/* Scrollable Live Project Flowchart */}
+        <ProjectFlowChart
+          order={order}
+          hasFleet={riders.length > 0}
+          hasOffer={offers.length > 0}
+        />
 
         {/* Real-Time Telemetry Charts */}
         <TelemetryCharts etaHistory={etaHistory} pingLatencies={pingLatencies} />
