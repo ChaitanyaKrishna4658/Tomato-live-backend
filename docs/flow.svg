@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 390" width="1100" height="390" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#94a3b8"/>
+    </marker>
+    <marker id="arrowGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981"/>
+    </marker>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f141d"/>
+      <stop offset="100%" stop-color="#141a26"/>
+    </linearGradient>
+    <linearGradient id="redAccent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ef4444"/>
+      <stop offset="100%" stop-color="#f43f5e"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Canvas -->
+  <rect x="0" y="0" width="1100" height="390" rx="18" fill="url(#bgGrad)" stroke="#263042" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="40" y="42" fill="#f1f5f9" font-size="18" font-weight="700">How Tomato Live Works — Start to Finish</text>
+  <text x="1060" y="42" fill="#94a3b8" font-size="12" text-anchor="end">End-to-End Flow</text>
+  <line x1="40" y1="56" x2="1060" y2="56" stroke="#263042" stroke-width="1"/>
+
+  <!-- Row 1 Connectors -->
+  <line x1="258" y1="126" x2="294" y2="126" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="518" y1="126" x2="554" y2="126" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="778" y1="126" x2="814" y2="126" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Serpentine Connector Row 1 -> Row 2 -->
+  <path d="M 935 166 L 935 190 Q 935 198 927 198 L 153 198 Q 145 198 145 206 L 145 218" fill="none" stroke="#10b981" stroke-width="2" stroke-dasharray="5 5" marker-end="url(#arrowGreen)"/>
+
+  <!-- Row 2 Connectors -->
+  <line x1="258" y1="262" x2="294" y2="262" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="518" y1="262" x2="554" y2="262" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="778" y1="262" x2="814" y2="262" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Retry loop note on Step 4 -->
+  <text x="935" y="79" fill="#fbbf24" font-size="10.5" font-weight="600" text-anchor="middle">Timeout 30s -> auto next rider</text>
+
+  <!-- Step 1 -->
+  <g transform="translate(40, 88)">
+    <rect width="218" height="76" rx="12" fill="#18202f" stroke="#ef4444" stroke-width="1.5"/>
+    <circle cx="24" cy="24" r="11" fill="url(#redAccent)"/>
+    <text x="24" y="28" fill="#ffffff" font-size="11" font-weight="700" text-anchor="middle">1</text>
+    <text x="44" y="28" fill="#f8fafc" font-size="13.5" font-weight="700">Order Placed</text>
+    <text x="16" y="50" fill="#94a3b8" font-size="11">Idempotency-Key blocks duplicates</text>
+    <text x="16" y="65" fill="#64748b" font-size="10" font-family="ui-monospace, monospace">POST /api/orders (PLACED)</text>
+  </g>
+
+  <!-- Step 2 -->
+  <g transform="translate(300, 88)">
+    <rect width="218" height="76" rx="12" fill="#18202f" stroke="#334155" stroke-width="1.5"/>
+    <circle cx="24" cy="24" r="11" fill="#f59e0b"/>
+    <text x="24" y="28" fill="#0f172a" font-size="11" font-weight="700" text-anchor="middle">2</text>
+    <text x="44" y="28" fill="#f8fafc" font-size="13.5" font-weight="700">Payment Verified</text>
+    <text x="16" y="50" fill="#94a3b8" font-size="11">HMAC-SHA256 + 300s replay guard</text>
+    <text x="16" y="65" fill="#64748b" font-size="10" font-family="ui-monospace, monospace">Auto moves -&gt; ACCEPTED</text>
+  </g>
+
+  <!-- Step 3 -->
+  <g transform="translate(560, 88)">
+    <rect width="218" height="76" rx="12" fill="#18202f" stroke="#334155" stroke-width="1.5"/>
+    <circle cx="24" cy="24" r="11" fill="#ef4444"/>
+    <text x="24" y="28" fill="#ffffff" font-size="11" font-weight="700" text-anchor="middle">3</text>
+    <text x="44" y="28" fill="#f8fafc" font-size="13.5" font-weight="700">Food Ready</text>
+    <text x="16" y="50" fill="#94a3b8" font-size="11">Enqueues async background job</text>
+    <text x="16" y="65" fill="#64748b" font-size="10" font-family="ui-monospace, monospace">Never blocks HTTP request</text>
+  </g>
+
+  <!-- Step 4 -->
+  <g transform="translate(820, 88)">
+    <rect width="218" height="76" rx="12" fill="#18202f" stroke="#f59e0b" stroke-width="1.5"/>
+    <circle cx="24" cy="24" r="11" fill="#f59e0b"/>
+    <text x="24" y="28" fill="#0f172a" font-size="11" font-weight="700" text-anchor="middle">4</text>
+    <text x="44" y="28" fill="#f8fafc" font-size="13.5" font-weight="700">Nearest Rider Offer</text>
+    <text x="16" y="50" fill="#94a3b8" font-size="11">Spatial grid + surge + batching</text>
+    <text x="16" y="65" fill="#64748b" font-size="10" font-family="ui-monospace, monospace">30s TTL offer · 2s reaper</text>
+  </g>
+
+  <!-- Step 5 -->
+  <g transform="translate(40, 224)">
+    <rect width="218" height="76" rx="12" fill="#18202f" stroke="#10b981" stroke-width="1.5"/>
+    <circle cx="24" cy="24" r="11" fill="#10b981"/>
+    <text x="24" y="28" fill="#0f172a" font-size="11" font-weight="700" text-anchor="middle">5</text>
+    <text x="44" y="28" fill="#f8fafc" font-size="13.5" font-weight="700">Race-Safe Accept</text>
+    <text x="16" y="50" fill="#94a3b8" font-size="11">5x parallel -&gt; 1 win, 4 get 409</text>
+    <text x="16" y="65" fill="#64748b" font-size="10" font-family="ui-monospace, monospace">PG Lock + UNIQUE + CHECK</text>
+  </g>
+
+  <!-- Step 6 -->
+  <g transform="translate(300, 224)">
+    <rect width="218" height="76" rx="12" fill="#18202f" stroke="#3b82f6" stroke-width="1.5"/>
+    <circle cx="24" cy="24" r="11" fill="#3b82f6"/>
+    <text x="24" y="28" fill="#ffffff" font-size="11" font-weight="700" text-anchor="middle">6</text>
+    <text x="44" y="28" fill="#f8fafc" font-size="13.5" font-weight="700">Live Map &amp; ETA</text>
+    <text x="16" y="50" fill="#94a3b8" font-size="11">5s GPS pings · 60s silent offline</text>
+    <text x="16" y="65" fill="#64748b" font-size="10" font-family="ui-monospace, monospace">SSE /api/orders/:id/track</text>
+  </g>
+
+  <!-- Step 7 -->
+  <g transform="translate(560, 224)">
+    <rect width="218" height="76" rx="12" fill="#18202f" stroke="#334155" stroke-width="1.5"/>
+    <circle cx="24" cy="24" r="11" fill="#3b82f6"/>
+    <text x="24" y="28" fill="#ffffff" font-size="11" font-weight="700" text-anchor="middle">7</text>
+    <text x="44" y="28" fill="#f8fafc" font-size="13.5" font-weight="700">Picked Up</text>
+    <text x="16" y="50" fill="#94a3b8" font-size="11">Illegal jumps rejected (409)</text>
+    <text x="16" y="65" fill="#64748b" font-size="10" font-family="ui-monospace, monospace">READY -&gt; PICKED_UP</text>
+  </g>
+
+  <!-- Step 8 -->
+  <g transform="translate(820, 224)">
+    <rect width="218" height="76" rx="12" fill="#143222" stroke="#10b981" stroke-width="1.8"/>
+    <circle cx="24" cy="24" r="11" fill="#10b981"/>
+    <text x="24" y="28" fill="#0f172a" font-size="11" font-weight="700" text-anchor="middle">8</text>
+    <text x="44" y="28" fill="#ecfdf5" font-size="13.5" font-weight="700">Delivered</text>
+    <text x="16" y="50" fill="#a7f3d0" font-size="11">Rider capacity freed (-1)</text>
+    <text x="16" y="65" fill="#6ee7b7" font-size="10" font-family="ui-monospace, monospace">PICKED_UP -&gt; DELIVERED</text>
+  </g>
+
+  <!-- Bottom Grounded AI Support Bar -->
+  <g transform="translate(40, 322)">
+    <rect width="1020" height="44" rx="10" fill="#17253b" stroke="#3b82f6" stroke-width="1.2"/>
+    <text x="20" y="27" fill="#93c5fd" font-size="12.5" font-weight="700">AI Support (Anytime):</text>
+    <text x="175" y="27" fill="#e2e8f0" font-size="12">POST /api/support/ask runs 4 real DB tools (order, timeline, ETA, delay classifier) — never invents a status.</text>
+    <text x="1000" y="27" fill="#34d399" font-size="11" font-weight="700" text-anchor="end">0 Double-Assign</text>
+  </g>
+</svg>
