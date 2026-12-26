@@ -4,7 +4,7 @@ Backend service for real-time food delivery dispatch, high-frequency rider GPS i
 
 ## Live Deployment
 
-- (**Backend**)**API Base URL:** https://tomato-live-backend-production-1282d3ea.up.railway.app
+- **Backend** (**API Base URL:**) https://tomato-live-backend-production-1282d3ea.up.railway.app
 - **Interactive Mission Control Dashboard:** https://tomato-live-backend-production-1282d3ea.up.railway.app/app
 - **OpenAPI / Swagger Docs:** https://tomato-live-backend-production-1282d3ea.up.railway.app/docs
 - **Health Check:** https://tomato-live-backend-production-1282d3ea.up.railway.app/health
